@@ -1,6 +1,9 @@
 import mapboxgl from 'https://cdn.jsdelivr.net/npm/mapbox-gl@2.15.0/+esm';
 import * as d3 from 'https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm';
 
+mapboxgl.workerUrl =
+  'https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl-csp-worker.js';
+
 mapboxgl.accessToken = 'pk.eyJ1IjoicmlzaHJhdiIsImEiOiJjbXA5NW1ua2owbXQxMnpwaWE1Y2huajZxIn0.hX0mepwlXALG9zbw0uLhJQ';
 
 const map = new mapboxgl.Map({
@@ -11,6 +14,9 @@ const map = new mapboxgl.Map({
   minZoom: 5,
   maxZoom: 18,
 });
+
+map.on('load', () => map.resize());
+window.addEventListener('load', () => map.resize());
 
 const bikeLanePaint = {
   'line-color': '#32D400',
@@ -62,6 +68,17 @@ function computeStationTraffic(stations, trips) {
       departures: dep,
       totalTraffic: arr + dep,
     };
+  });
+}
+
+function setCircleTooltip(selection) {
+  selection.each(function (d) {
+    const el = d3.select(this);
+    let title = el.select('title');
+    if (title.empty()) title = el.append('title');
+    title.text(
+      `${d.totalTraffic} trips (${d.departures} departures, ${d.arrivals} arrivals)`,
+    );
   });
 }
 
@@ -133,13 +150,7 @@ map.on('load', async () => {
     .style('--departure-ratio', (d) =>
       stationFlow(d.totalTraffic ? d.departures / d.totalTraffic : 0.5),
     )
-    .each(function (d) {
-      d3.select(this)
-        .append('title')
-        .text(
-          `${d.totalTraffic} trips (${d.departures} departures, ${d.arrivals} arrivals)`,
-        );
-    });
+    .call(setCircleTooltip);
 
   function updatePositions() {
     circles
@@ -172,7 +183,8 @@ map.on('load', async () => {
       .attr('r', (d) => radiusScale(d.totalTraffic))
       .style('--departure-ratio', (d) =>
         stationFlow(d.totalTraffic ? d.departures / d.totalTraffic : 0.5),
-      );
+      )
+      .call(setCircleTooltip);
   }
 
   function updateTimeDisplay() {
